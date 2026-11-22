@@ -7,6 +7,7 @@ export const TRIHEX_OWNER_NAME = "Unesh Bastola";
 
 export const AUTHORIZED_OWNER_EMAILS = [
   "uneshbastola888@gmail.com",
+  "uneshbastola777@gmail.com",
   "uneshbastola@gmail.com",
   "bastolaunesh333@gmail.com",
   "bastolaunesh@gmail.com",

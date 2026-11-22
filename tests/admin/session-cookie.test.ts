@@ -19,6 +19,7 @@ describe("AES-256-GCM Cryptographic Session Tokens", () => {
 
   it("authorizes both uneshbastola888@gmail.com and jenok_unesh@kkt.redhat.com", () => {
     expect(isOwnerEmail("uneshbastola888@gmail.com")).toBe(true);
+    expect(isOwnerEmail("uneshbastola777@gmail.com")).toBe(true);
     expect(isOwnerEmail("jenok_unesh@kkt.redhat.com")).toBe(true);
     expect(isOwnerEmail("jenokunesh@gmail.com")).toBe(true);
     expect(isOwnerEmail("hacker@malicious.com")).toBe(false);
