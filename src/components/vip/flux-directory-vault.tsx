@@ -42,23 +42,34 @@ export interface FluxOffer {
 
 const ALL_OFFERS = rawOffersData as FluxOffer[];
 
-const CATEGORIES_LIST = [
-  { name: "AI & Machine Learning", count: 100 },
-  { name: "Development Tools", count: 83 },
-  { name: "Design & Creative", count: 66 },
-  { name: "Productivity", count: 61 },
-  { name: "Learning & Education", count: 54 },
-  { name: "Media & Entertainment", count: 39 },
-  { name: "Cloud & Hosting", count: 35 },
-  { name: "Shopping & Lifestyle", count: 34 },
-  { name: "Travel & Finance", count: 18 },
-  { name: "Science & Research", count: 17 },
-  { name: "Food & Dining", count: 14 },
-  { name: "Health & Wellness", count: 13 },
-  { name: "Security & Privacy", count: 13 },
-  { name: "Student Memberships", count: 13 },
-  { name: "Marketing & Growth", count: 4 },
-];
+const TOTAL_OFFERS_COUNT = ALL_OFFERS.length;
+const FREEBIES_OFFERS_COUNT = ALL_OFFERS.filter((item) => {
+  const t = item.type.toLowerCase();
+  return t.includes("free") || t.includes("credit");
+}).length;
+
+const CATEGORY_NAMES = [
+  "AI & Machine Learning",
+  "Development Tools",
+  "Design & Creative",
+  "Productivity",
+  "Learning & Education",
+  "Media & Entertainment",
+  "Cloud & Hosting",
+  "Shopping & Lifestyle",
+  "Travel & Finance",
+  "Science & Research",
+  "Food & Dining",
+  "Health & Wellness",
+  "Security & Privacy",
+  "Student Memberships",
+  "Marketing & Growth",
+] as const;
+
+const CATEGORIES_LIST = CATEGORY_NAMES.map((name) => ({
+  name,
+  count: ALL_OFFERS.filter((item) => item.category === name).length,
+}));
 
 export function FluxDirectoryVault() {
   const [selectedCategory, setSelectedCategory] = useState<string>("AI & Machine Learning");
@@ -141,10 +152,20 @@ export function FluxDirectoryVault() {
   const currentCount = searchQuery.trim()
     ? filteredOffers.length
     : selectedCategory === "ALL_DEALS"
-    ? 564
+    ? TOTAL_OFFERS_COUNT
     : selectedCategory === "FREEBIES"
-    ? 232
+    ? FREEBIES_OFFERS_COUNT
     : CATEGORIES_LIST.find((c) => c.name === selectedCategory)?.count || filteredOffers.length;
+
+  const [visibleLimit, setVisibleLimit] = useState<number>(48);
+  useEffect(() => {
+    setVisibleLimit(48);
+  }, [selectedCategory, selectedType, searchQuery]);
+
+  const visibleOffers = useMemo(
+    () => filteredOffers.slice(0, visibleLimit),
+    [filteredOffers, visibleLimit]
+  );
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased selection:bg-amber-400 selection:text-slate-950">
@@ -289,7 +310,7 @@ export function FluxDirectoryVault() {
               }`}
             >
               <span>All deals</span>
-              <span className="text-[11px] font-mono font-semibold text-slate-400">564</span>
+              <span className="text-[11px] font-mono font-semibold text-slate-400">{TOTAL_OFFERS_COUNT}</span>
             </button>
             <button
               type="button"
@@ -301,7 +322,7 @@ export function FluxDirectoryVault() {
               }`}
             >
               <span>100% free</span>
-              <span className="text-[11px] font-mono font-semibold text-slate-400">232</span>
+              <span className="text-[11px] font-mono font-semibold text-slate-400">{FREEBIES_OFFERS_COUNT}</span>
             </button>
             <div className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs text-slate-600">
               <span>Categories</span>
@@ -367,7 +388,7 @@ export function FluxDirectoryVault() {
                 <span>TRIHEX VIP CLEARANCE ACTIVE</span>
               </span>
               <span className="text-xs font-mono text-slate-500">
-                564 Live Verified Directory Assets
+                {TOTAL_OFFERS_COUNT} Live Verified Directory Assets
               </span>
             </div>
 
@@ -417,7 +438,7 @@ export function FluxDirectoryVault() {
                   : "border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
-              All Deals (564)
+              All Deals ({TOTAL_OFFERS_COUNT})
             </button>
             <button
               type="button"
@@ -428,7 +449,7 @@ export function FluxDirectoryVault() {
                   : "border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
-              100% Freebies (232)
+              100% Freebies ({FREEBIES_OFFERS_COUNT})
             </button>
             {CATEGORIES_LIST.map((cat) => {
               const isActive = selectedCategory === cat.name && !searchQuery;
@@ -470,7 +491,7 @@ export function FluxDirectoryVault() {
 
           {/* Offer Cards Grid - Exactly Matching Screenshot */}
           <div className="mt-6 grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {filteredOffers.map((item) => {
+            {visibleOffers.map((item) => {
               const faviconUrl = `https://www.google.com/s2/favicons?domain=${item.domain}&sz=64`;
               const typeLower = item.type.toLowerCase();
               const isCredit = typeLower.includes("credit");
@@ -571,6 +592,25 @@ export function FluxDirectoryVault() {
             })}
           </div>
 
+          {filteredOffers.length > visibleOffers.length && (
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((prev) => prev + 48)}
+                className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800"
+              >
+                Load More Offers ({filteredOffers.length - visibleOffers.length} remaining)
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibleLimit(filteredOffers.length)}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Show All {filteredOffers.length}
+              </button>
+            </div>
+          )}
+
           {filteredOffers.length === 0 && (
             <div className="my-16 rounded-2xl border border-dashed border-slate-300 p-12 text-center bg-white">
               <Search className="mx-auto h-8 w-8 text-slate-400" />
@@ -611,7 +651,7 @@ export function FluxDirectoryVault() {
                   className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
                 >
                   <span>All Deals</span>
-                  <span className="text-slate-400 font-mono">564</span>
+                  <span className="text-slate-400 font-mono">{TOTAL_OFFERS_COUNT}</span>
                 </button>
                 <button
                   type="button"
@@ -619,7 +659,7 @@ export function FluxDirectoryVault() {
                   className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
                 >
                   <span>100% Free Resources</span>
-                  <span className="text-slate-400 font-mono">232</span>
+                  <span className="text-slate-400 font-mono">{FREEBIES_OFFERS_COUNT}</span>
                 </button>
               </div>
 

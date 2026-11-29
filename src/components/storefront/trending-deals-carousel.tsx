@@ -19,14 +19,14 @@ interface TrendingDealsProps {
 export function TrendingDealsCarousel({ products }: TrendingDealsProps) {
   // Select flagship trending items
   const trendingSlugs = [
-    "chatgpt-plus-1-month-fw",
     "claude-pro-1-month",
     "cursor-pro-12m",
-    "capcut-pro-30-days",
-    "canva-pro-1-year",
-    "gemini-pro-18-months-link",
+    "capcut-pro",
+    "lovable-pro-12m",
+    "claude-code-api-access",
     "elevenlabs-creator-shared",
-    "grok-super-12-months-link",
+    "veo4-ultra-25k-30-days",
+    "youtube-premium-1-year",
   ];
 
   const displayList = products

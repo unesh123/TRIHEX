@@ -9,6 +9,10 @@ export function filterVaultEntries(
     if (filters.tab && filters.tab !== "all") {
       if (filters.tab === "featured") {
         if (!item.isFeatured) return false;
+      } else if (filters.tab === "interactive-tools") {
+        if (item.tabCategory !== "interactive-tools" && item.entityType !== "TOOL") {
+          return false;
+        }
       } else if (item.tabCategory !== filters.tab) {
         return false;
       }

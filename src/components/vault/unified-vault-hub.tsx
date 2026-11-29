@@ -41,6 +41,7 @@ const TABS: { id: VaultTabId; label: string; icon: any }[] = [
   { id: "prompts", label: "AI Prompts", icon: Sparkles },
   { id: "guides", label: "Guides", icon: BookOpen },
   { id: "research", label: "Public Records", icon: FileText },
+  { id: "interactive-tools", label: "Interactive Tools", icon: Sparkles },
 ];
 
 export function UnifiedVaultHub({
@@ -313,7 +314,7 @@ export function UnifiedVaultHub({
       </div>
 
       {/* 5. Grid of VaultCard 2.0 Components */}
-      {filteredEntries.length === 0 ? (
+      {filteredEntries.length === 0 && activeTab !== "interactive-tools" ? (
         <div className="text-center py-16 px-4 rounded-3xl border border-slate-200 bg-white shadow-xs">
           <Lock className="w-10 h-10 text-slate-400 mx-auto mb-3" />
           <h3 className="text-base font-bold text-slate-900">
@@ -344,7 +345,9 @@ export function UnifiedVaultHub({
       )}
 
       {/* 6. The Silent Tax Interactive Economic Tool */}
-      {(activeTab === "all" || activeTab === "featured") && (
+      {(activeTab === "all" ||
+        activeTab === "featured" ||
+        activeTab === "interactive-tools") && (
         <div className="pt-10 border-t border-slate-200">
           <div className="mb-6 space-y-1">
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-purple-700">

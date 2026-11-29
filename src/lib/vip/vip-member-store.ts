@@ -1,4 +1,11 @@
 import { getDb } from "@/db";
+import {
+  normalizePhoneDigits,
+  phonesMatchStrict,
+  readSiteSettingJson,
+  writeSiteSettingJson,
+  VIP_MEMBERS_SETTINGS_KEY,
+} from "./vip-persistence";
 import * as schema from "@/db/schema";
 import { eq, or, ilike, sql, desc } from "drizzle-orm";
 import { isDatabaseConfigured } from "@/lib/env";
@@ -18,7 +25,8 @@ export type VipStatus =
   | "ACTIVE"
   | "EXPIRED"
   | "SUSPENDED"
-  | "PENDING_VERIFICATION";
+  | "PENDING_VERIFICATION"
+  | "NONE";
 
 export interface VipMember {
   id: string;
@@ -144,7 +152,78 @@ const MEMORY_VIP_MEMBERS: VipMember[] = [
   },
 ];
 
+interface PersistedVipMembersPayload {
+  members: VipMember[];
+  deletedIds?: string[];
+}
+
+const deletedMemberIds = new Set<string>();
+
+function upsertMemoryMember(incoming: VipMember): void {
+  if (deletedMemberIds.has(incoming.id)) return;
+  const idx = MEMORY_VIP_MEMBERS.findIndex(
+    (m) =>
+      m.id === incoming.id ||
+      (incoming.email &&
+        m.email &&
+        m.email.toLowerCase() === incoming.email.toLowerCase()) ||
+      phonesMatchStrict(m.phone, incoming.phone)
+  );
+  if (idx >= 0) {
+    MEMORY_VIP_MEMBERS[idx] = {
+      ...MEMORY_VIP_MEMBERS[idx],
+      ...incoming,
+    };
+  } else {
+    MEMORY_VIP_MEMBERS.push(incoming);
+  }
+}
+
+export async function syncVipMembersRegistryFromDb(): Promise<void> {
+  const saved = await readSiteSettingJson<PersistedVipMembersPayload | VipMember[]>(
+    VIP_MEMBERS_SETTINGS_KEY
+  );
+  if (!saved) return;
+
+  const savedMembers = Array.isArray(saved)
+    ? saved
+    : Array.isArray(saved.members)
+    ? saved.members
+    : [];
+  const savedDeleted =
+    !Array.isArray(saved) && Array.isArray(saved.deletedIds)
+      ? saved.deletedIds
+      : [];
+
+  deletedMemberIds.clear();
+  for (const id of savedDeleted) {
+    deletedMemberIds.add(id);
+  }
+
+  // Remove any members that were explicitly deleted in another instance
+  for (let i = MEMORY_VIP_MEMBERS.length - 1; i >= 0; i--) {
+    if (deletedMemberIds.has(MEMORY_VIP_MEMBERS[i].id)) {
+      MEMORY_VIP_MEMBERS.splice(i, 1);
+    }
+  }
+
+  for (const m of savedMembers) {
+    upsertMemoryMember(m);
+  }
+}
+
+export async function persistVipMembersRegistryToDb(): Promise<void> {
+  await writeSiteSettingJson<PersistedVipMembersPayload>(
+    VIP_MEMBERS_SETTINGS_KEY,
+    {
+      members: MEMORY_VIP_MEMBERS,
+      deletedIds: Array.from(deletedMemberIds),
+    }
+  );
+}
+
 export async function getAllVipMembers(): Promise<VipMember[]> {
+  await syncVipMembersRegistryFromDb();
   // If database is live, merge registered profiles and orders with VIP records
   if (isDatabaseConfigured()) {
     try {
@@ -294,6 +373,8 @@ export async function getAllVipMembers(): Promise<VipMember[]> {
     }
   }
 
+  // Re-apply durable admin overrides (locks, bonuses, tier overrides, deletions) last so raw order history cannot undo admin actions
+  await syncVipMembersRegistryFromDb();
   return [...MEMORY_VIP_MEMBERS].sort((a, b) => {
     // Sort Active and Lifetime first
     if (a.isLifetime && !b.isLifetime) return -1;
@@ -417,6 +498,7 @@ export async function registerCustomerLogin(data: {
   name?: string;
   avatarUrl?: string | null;
 }): Promise<VipMember> {
+  await syncVipMembersRegistryFromDb();
   const email = data.email.trim().toLowerCase();
   const existing = await getVipMemberRecordByEmail(email);
   if (existing) {
@@ -445,15 +527,21 @@ export async function registerCustomerLogin(data: {
     verificationToken: `THX-USR-${nanoid(6).toUpperCase()}`,
   };
 
+  await syncVipMembersRegistryFromDb();
   MEMORY_VIP_MEMBERS.push(newMember);
+  deletedMemberIds.delete(newMember.id);
+  await persistVipMembersRegistryToDb();
   return newMember;
 }
 
 export async function getVipMemberByPhone(phone: string): Promise<VipMember | null> {
-  const cleaned = phone.replace(/\D/g, "");
+  const normalized = normalizePhoneDigits(phone);
+  if (normalized.length < 7) {
+    return null;
+  }
   const all = await getAllVipMembers();
   return (
-    all.find((m) => m.phone.replace(/\D/g, "").includes(cleaned)) || null
+    all.find((m) => phonesMatchStrict(m.phone, normalized)) || null
   );
 }
 
@@ -469,9 +557,12 @@ export async function grantVipAccess(data: {
   avatarUrl?: string | null;
   adminNotes?: string;
 }): Promise<VipMember> {
+  await syncVipMembersRegistryFromDb();
   const targetEmail = data.email.trim().toLowerCase();
   const existingIdx = MEMORY_VIP_MEMBERS.findIndex(
-    (m) => m.email.toLowerCase() === targetEmail,
+    (m) =>
+      m.email.toLowerCase() === targetEmail ||
+      phonesMatchStrict(m.phone, data.phone)
   );
 
   const isLifetime = data.tier === "LIFETIME" || Boolean(data.isLifetime);
@@ -556,6 +647,8 @@ export async function grantVipAccess(data: {
     console.warn("[VipMemberStore] Audit log note:", err);
   }
 
+  deletedMemberIds.delete(member.id);
+  await persistVipMembersRegistryToDb();
   return member;
 }
 
@@ -570,20 +663,21 @@ export async function registerOrUpdateCustomerVip(data: {
   adminNotes?: string;
   verificationToken?: string;
 }): Promise<VipMember> {
+  await syncVipMembersRegistryFromDb();
   const cleanedPhone = data.phone.trim();
   const targetEmail = data.email?.trim().toLowerCase();
   let existingIdx = targetEmail
     ? MEMORY_VIP_MEMBERS.findIndex((m) => m.email.toLowerCase() === targetEmail)
-    : MEMORY_VIP_MEMBERS.findIndex(
-        (m) => m.phone.replace(/\D/g, "") === cleanedPhone.replace(/\D/g, ""),
-      );
+    : MEMORY_VIP_MEMBERS.findIndex((m) => phonesMatchStrict(m.phone, cleanedPhone));
 
   // If matched a founder profile but this is a different email/phone, do not overwrite the founder
   if (
     existingIdx >= 0 &&
     (MEMORY_VIP_MEMBERS[existingIdx].id.startsWith("vip-founder") ||
-      MEMORY_VIP_MEMBERS[existingIdx].email === "uneshbastola888@gmail.com") &&
-    targetEmail !== "uneshbastola888@gmail.com"
+      MEMORY_VIP_MEMBERS[existingIdx].email === "uneshbastola888@gmail.com" ||
+      MEMORY_VIP_MEMBERS[existingIdx].email === "uneshbastola777@gmail.com") &&
+    targetEmail !== "uneshbastola888@gmail.com" &&
+    targetEmail !== "uneshbastola777@gmail.com"
   ) {
     existingIdx = -1;
   }
@@ -664,14 +758,17 @@ export async function registerOrUpdateCustomerVip(data: {
   };
 
   MEMORY_VIP_MEMBERS.unshift(member);
+  await persistVipMembersRegistryToDb();
   return member;
 }
 
 export async function revokeVipAccess(id: string): Promise<boolean> {
+  await syncVipMembersRegistryFromDb();
   const idx = MEMORY_VIP_MEMBERS.findIndex((m) => m.id === id);
   if (idx >= 0) {
     MEMORY_VIP_MEMBERS[idx].status = "SUSPENDED";
     MEMORY_VIP_MEMBERS[idx].adminNotes += " [Access Revoked by Administrator]";
+    await persistVipMembersRegistryToDb();
     return true;
   }
   return false;
@@ -681,21 +778,26 @@ export async function updateVipMember(
   id: string,
   updates: Partial<VipMember>,
 ): Promise<VipMember | null> {
+  await syncVipMembersRegistryFromDb();
   const idx = MEMORY_VIP_MEMBERS.findIndex((m) => m.id === id);
   if (idx >= 0) {
     MEMORY_VIP_MEMBERS[idx] = {
       ...MEMORY_VIP_MEMBERS[idx],
       ...updates,
     };
+    await persistVipMembersRegistryToDb();
     return MEMORY_VIP_MEMBERS[idx];
   }
   return null;
 }
 
 export async function deleteVipMember(id: string): Promise<boolean> {
+  await syncVipMembersRegistryFromDb();
   const idx = MEMORY_VIP_MEMBERS.findIndex((m) => m.id === id);
   if (idx >= 0) {
     MEMORY_VIP_MEMBERS.splice(idx, 1);
+    deletedMemberIds.add(id);
+    await persistVipMembersRegistryToDb();
     return true;
   }
   return false;
@@ -706,6 +808,7 @@ export async function toggleVipLock(
   lock: boolean,
   reason?: string
 ): Promise<VipMember | null> {
+  await syncVipMembersRegistryFromDb();
   const idx = MEMORY_VIP_MEMBERS.findIndex((m) => m.id === id);
   if (idx >= 0) {
     const member = MEMORY_VIP_MEMBERS[idx];
@@ -723,6 +826,7 @@ export async function toggleVipLock(
         ? `${member.adminNotes} [🔒 CIPHER-LOCKED by Admin at ${now}: ${reason || "Security Freeze"}]`
         : `${member.adminNotes} [🔓 UNLOCKED by Admin at ${now}]`,
     };
+    await persistVipMembersRegistryToDb();
     return MEMORY_VIP_MEMBERS[idx];
   }
   return null;
@@ -733,6 +837,7 @@ export async function allocateVipBonus(
   bonusDays: number,
   bonusPerk?: string
 ): Promise<VipMember | null> {
+  await syncVipMembersRegistryFromDb();
   const idx = MEMORY_VIP_MEMBERS.findIndex((m) => m.id === id);
   if (idx >= 0) {
     const member = MEMORY_VIP_MEMBERS[idx];
@@ -760,8 +865,88 @@ export async function allocateVipBonus(
       lastBonusGrantedAt: now.toISOString(),
       adminNotes: `${member.adminNotes} [🎁 VIP Bonus: +${bonusDays} days${bonusPerk ? ` | Perk: ${bonusPerk}` : ""}]`,
     };
+    await persistVipMembersRegistryToDb();
     return MEMORY_VIP_MEMBERS[idx];
   }
   return null;
+}
+
+/**
+ * Safely updates a customer's mobile/WhatsApp number without promoting
+ * their membership tier or VIP status (fixes /api/auth/update-phone & regular checkouts).
+ */
+export async function updateMemberPhoneByEmail(data: {
+  email: string;
+  phone: string;
+  name?: string;
+  addSpentNpr?: number;
+}): Promise<VipMember> {
+  await syncVipMembersRegistryFromDb();
+  const cleanEmail = data.email.trim().toLowerCase();
+  const cleanPhone = data.phone.trim();
+  const existingIdx = MEMORY_VIP_MEMBERS.findIndex(
+    (m) => m.email.toLowerCase() === cleanEmail
+  );
+
+  // Also update profile phone in Postgres when available
+  try {
+    const db = getDb();
+    if (db && cleanEmail && !cleanEmail.endsWith(".local")) {
+      await db
+        .update(schema.profiles)
+        .set({
+          phone: cleanPhone,
+          ...(data.name ? { fullName: data.name.trim() } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.profiles.email, cleanEmail));
+    }
+  } catch (err) {
+    console.warn("[VIP Member Store] DB phone update warning:", err);
+  }
+
+  if (existingIdx >= 0) {
+    const prev = MEMORY_VIP_MEMBERS[existingIdx];
+    const updated: VipMember = {
+      ...prev,
+      phone: cleanPhone || prev.phone,
+      name: data.name?.trim() || prev.name,
+      whatsappVerified: Boolean(cleanPhone || prev.whatsappVerified),
+      totalOrders: prev.totalOrders + (data.addSpentNpr ? 1 : 0),
+      totalSpentNpr: prev.totalSpentNpr + (data.addSpentNpr || 0),
+    };
+    MEMORY_VIP_MEMBERS[existingIdx] = updated;
+    await persistVipMembersRegistryToDb();
+    return updated;
+  }
+
+  const now = new Date().toISOString();
+  const created: VipMember = {
+    id: `cust-${nanoid(8)}`,
+    phone: cleanPhone,
+    email: cleanEmail,
+    name: data.name?.trim() || cleanEmail.split("@")[0] || "Customer",
+    avatarUrl: null,
+    tier: "NORMAL",
+    tierName: "Standard Customer",
+    vipTag: "NORMAL",
+    status: "NONE",
+    grantedAt: now,
+    expiresAt: null,
+    isLifetime: false,
+    totalOrders: data.addSpentNpr ? 1 : 0,
+    totalSpentNpr: data.addSpentNpr || 0,
+    deviceTelemetry: "Storefront Account Session",
+    lastLocation: "Nepal",
+    adminNotes: data.addSpentNpr
+      ? "Registered from storefront checkout."
+      : "Updated WhatsApp contact from storefront account.",
+    whatsappVerified: Boolean(cleanPhone),
+    verificationToken: `THX-CUST-${nanoid(6).toUpperCase()}`,
+  };
+  MEMORY_VIP_MEMBERS.push(created);
+  deletedMemberIds.delete(created.id);
+  await persistVipMembersRegistryToDb();
+  return created;
 }
 

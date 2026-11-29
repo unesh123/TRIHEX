@@ -26,7 +26,8 @@ export type VaultTabId =
   | "prompts"
   | "developer"
   | "guides"
-  | "research";
+  | "research"
+  | "interactive-tools";
 
 export interface VaultEntry {
   id: string;

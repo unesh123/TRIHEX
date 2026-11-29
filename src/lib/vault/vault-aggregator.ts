@@ -55,7 +55,12 @@ export function getAllVaultEntries(): VaultEntry[] {
       verificationScore: 100,
       freshnessStatus: "LIVE",
       publishedAt: item.updatedAt,
-      destinationUrl: `/vault#${item.slug}`,
+      destinationUrl:
+        item.type === "PAID_BUNDLE"
+          ? `/products/${item.slug}`
+          : item.type === "PUBLIC_RECORD"
+          ? "/vault/research/sdny-giuffre-maxwell-unsealed-dockets"
+          : `/vault#${item.slug}`,
       badgeText: item.classificationBadge,
       highlights: item.highlights,
       isFeatured: Boolean(item.featured),
@@ -149,7 +154,7 @@ export function getAllVaultEntries(): VaultEntry[] {
       verificationScore: 100,
       freshnessStatus: "LIVE",
       publishedAt: research.unsealedDate || research.filingDate,
-      destinationUrl: `/vault#${research.slug}`,
+      destinationUrl: `/vault/research/${research.slug}`,
       badgeText: research.courtOrAgency,
       highlights: research.docketNumber ? [`Docket ${research.docketNumber}`] : research.tags.slice(0, 2),
       isFeatured: false,

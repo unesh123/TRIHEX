@@ -23,7 +23,7 @@ const CATEGORY_GROUPS = [
       { name: "Coding AI (Cursor, Claude Code)", href: "/products/cursor-pro-12m" },
       { name: "Video AI (CapCut Pro Rs. 699)", href: "/products/capcut-pro" },
       { name: "Voice AI (ElevenLabs Creator)", href: "/products/elevenlabs-creator-shared" },
-      { name: "Image AI (Canva Pro, Midjourney)", href: "/products/canva-pro-1-year" },
+      { name: "Design & Image AI Tools", href: "/category/design" },
     ],
   },
   {
@@ -34,7 +34,7 @@ const CATEGORY_GROUPS = [
     badge: "Free Perks",
     items: [
       { name: "DigitalOcean $200 Credits", href: "/deals#digitalocean-200-credits" },
-      { name: "GitHub Student Developer Pack", href: "/deals#github-student-pack" },
+      { name: "GitHub Student Developer Pack", href: "/deals#github-student-developer-pack" },
       { name: "Claude API Prepaid Tokens", href: "/products/claude-code-api-access" },
       { name: "Production System Prompts", href: "/prompts" },
     ],

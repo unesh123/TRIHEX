@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentStorefrontUser, USER_SESSION_COOKIE, encodeUserSession } from "@/lib/auth/user-session";
-import { getVipMemberRecordByEmail, registerOrUpdateCustomerVip } from "@/lib/vip/vip-member-store";
+import { updateMemberPhoneByEmail } from "@/lib/vip/vip-member-store";
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -24,8 +24,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Update in VIP Member Store
-    const member = await registerOrUpdateCustomerVip({
+    // Update phone safely without accidentally promoting user to pending VIP
+    const member = await updateMemberPhoneByEmail({
       email: user.email,
       phone,
       name: user.fullName,

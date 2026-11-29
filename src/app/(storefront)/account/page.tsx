@@ -44,6 +44,8 @@ export default async function AccountPage() {
     <AccountShell
       title="Customer Intelligence & Account"
       description="Manage subscriptions, track orders, and activate your VIP access."
+      user={user}
+      activeHref="/account"
     >
       {user ? (
         /* Authenticated State */

@@ -135,7 +135,10 @@ export function VaultEntryCard({ entry }: VaultEntryCardProps) {
   };
 
   return (
-    <article className="group relative flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:border-slate-300 hover:shadow-xl transition-all duration-200">
+    <article
+      id={entry.slug}
+      className="group relative flex scroll-mt-24 flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm hover:border-slate-300 hover:shadow-xl transition-all duration-200"
+    >
       {/* Top Banner Row: Visual Icon + Source + Provenance */}
       <div className="flex items-start justify-between gap-3 mb-3.5">
         <div className="flex items-center gap-2.5 min-w-0">

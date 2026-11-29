@@ -28,8 +28,8 @@ const TODAY_DROPS: DropItem[] = [
     title: "CapCut Pro 1-Month Plan Price Adjusted to Rs. 699",
     category: "Video Editing",
     type: "PRODUCT",
-    href: "/products/capcut-pro-30-days",
-    ctaText: "Order for Rs. 399",
+    href: "/products/capcut-pro",
+    ctaText: "Order for Rs. 699",
   },
   {
     id: "drop-2",

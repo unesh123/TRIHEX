@@ -12,6 +12,7 @@ import {
   type VipTag,
   type VipMember,
 } from "./vip-member-store";
+import { phonesMatchStrict } from "./vip-persistence";
 import { resolveProofViewUrl } from "@/lib/storage/proof-url";
 
 export interface VipOrderRow {
@@ -323,7 +324,7 @@ export async function getAllVipOrders(
             const phoneClean = (ord.customerPhone || "").replace(/\D/g, "");
             const matchingMember = members.find(
               (m) =>
-                (phoneClean && m.phone.replace(/\D/g, "").includes(phoneClean)) ||
+                phonesMatchStrict(m.phone, ord.customerPhone) ||
                 (ord.customerEmail && m.email.toLowerCase() === ord.customerEmail.toLowerCase())
             );
 
@@ -384,11 +385,11 @@ export async function getAllVipOrders(
     );
     if (!exists) {
       // Re-correlate with latest member state
-      const phoneClean = memOrder.customerPhone.replace(/\D/g, "");
       const matchingMember = members.find(
         (m) =>
-          (phoneClean && m.phone.replace(/\D/g, "").includes(phoneClean)) ||
-          m.email.toLowerCase() === memOrder.customerEmail.toLowerCase()
+          phonesMatchStrict(m.phone, memOrder.customerPhone) ||
+          (memOrder.customerEmail &&
+            m.email.toLowerCase() === memOrder.customerEmail.toLowerCase())
       );
 
       let memProof = memOrder.proofUrl;

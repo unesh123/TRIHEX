@@ -154,7 +154,16 @@ export async function POST(request: Request) {
       phone: cleanPhone,
       vip: vipMember
         ? {
-            isVip: vipMember.status === "ACTIVE",
+            isVip:
+              vipMember.status === "ACTIVE" &&
+              !vipMember.isLocked &&
+              (vipMember.isLifetime ||
+                !vipMember.expiresAt ||
+                new Date(vipMember.expiresAt).getTime() > Date.now()),
+            isLocked: Boolean(vipMember.isLocked),
+            lockReason: vipMember.lockReason || null,
+            bonusDays: vipMember.bonusDays || 0,
+            bonusPerks: vipMember.bonusPerks || [],
             tier: vipMember.tier,
             tierName: vipMember.tierName,
             vipTag: vipMember.vipTag,
@@ -230,7 +239,16 @@ export async function POST(request: Request) {
     },
     vip: vipMember
       ? {
-          isVip: vipMember.status === "ACTIVE",
+          isVip:
+            vipMember.status === "ACTIVE" &&
+            !vipMember.isLocked &&
+            (vipMember.isLifetime ||
+              !vipMember.expiresAt ||
+              new Date(vipMember.expiresAt).getTime() > Date.now()),
+          isLocked: Boolean(vipMember.isLocked),
+          lockReason: vipMember.lockReason || null,
+          bonusDays: vipMember.bonusDays || 0,
+          bonusPerks: vipMember.bonusPerks || [],
           tier: vipMember.tier,
           tierName: vipMember.tierName,
           vipTag: vipMember.vipTag,

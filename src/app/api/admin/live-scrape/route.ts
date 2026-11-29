@@ -7,7 +7,7 @@ import { fetchNepalAirQualityFeed } from "@/lib/nepal/air-quality-adapter";
 import { checkDealExpirations, getAllDealCandidates } from "@/lib/deals/store";
 import { getAllVipOrders } from "@/lib/vip/vip-order-store";
 import { getAllVipMembers } from "@/lib/vip/vip-member-store";
-import { getAllVipVaultItems } from "@/lib/vip/vip-store";
+import { getAllVipVaultItemsAsync } from "@/lib/vip/vip-store";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
     const allDeals = getAllDealCandidates();
     const vipOrders = vipOrdersRes.status === "fulfilled" ? vipOrdersRes.value : [];
     const vipMembers = vipMembersRes.status === "fulfilled" ? vipMembersRes.value : [];
-    const vipVault = getAllVipVaultItems();
+    const vipVault = await getAllVipVaultItemsAsync();
 
     const durationMs = Date.now() - startTime;
 

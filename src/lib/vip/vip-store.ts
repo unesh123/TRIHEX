@@ -4,6 +4,12 @@
  * Styled in "Launched by Trix · Trix TV Exclusive" format with bold list highlights.
  */
 
+import {
+  readSiteSettingJson,
+  writeSiteSettingJson,
+  VIP_VAULT_SETTINGS_KEY,
+} from "./vip-persistence";
+
 export interface VipVaultItem {
   id: string;
   number: string;
@@ -279,6 +285,107 @@ let vipRoster: VipVaultItem[] = [...INITIAL_VIP_ROSTER];
 
 export function getAllVipVaultItems(): VipVaultItem[] {
   return [...vipRoster];
+}
+
+interface PersistedVipVaultPayload {
+  items: VipVaultItem[];
+  deletedIds?: string[];
+}
+
+const deletedVaultItemIds = new Set<string>();
+let vaultHydratedFromDb = false;
+
+export async function syncVipVaultFromDb(force = false): Promise<VipVaultItem[]> {
+  if (vaultHydratedFromDb && !force) {
+    return [...vipRoster];
+  }
+  const saved = await readSiteSettingJson<PersistedVipVaultPayload | VipVaultItem[]>(
+    VIP_VAULT_SETTINGS_KEY
+  );
+  if (saved) {
+    const savedItems = Array.isArray(saved) ? saved : Array.isArray(saved.items) ? saved.items : null;
+    const savedDeleted = !Array.isArray(saved) && Array.isArray(saved.deletedIds) ? saved.deletedIds : [];
+    deletedVaultItemIds.clear();
+    for (const delId of savedDeleted) {
+      deletedVaultItemIds.add(delId);
+    }
+    if (savedItems) {
+      const seenIds = new Set(savedItems.map((i) => i.id));
+      const newSeeds = INITIAL_VIP_ROSTER.filter(
+        (seed) => !seenIds.has(seed.id) && !deletedVaultItemIds.has(seed.id)
+      );
+      vipRoster = [...savedItems, ...newSeeds];
+    }
+  }
+  vaultHydratedFromDb = true;
+  return [...vipRoster];
+}
+
+async function persistVipVaultToDb(): Promise<void> {
+  await writeSiteSettingJson<PersistedVipVaultPayload>(VIP_VAULT_SETTINGS_KEY, {
+    items: vipRoster,
+    deletedIds: Array.from(deletedVaultItemIds),
+  });
+}
+
+export async function getAllVipVaultItemsAsync(): Promise<VipVaultItem[]> {
+  return syncVipVaultFromDb(true);
+}
+
+export async function addVipVaultItemAsync(
+  item: Parameters<typeof addVipVaultItem>[0]
+): Promise<VipVaultItem> {
+  await syncVipVaultFromDb(true);
+  const created = addVipVaultItem(item);
+  deletedVaultItemIds.delete(created.id);
+  await persistVipVaultToDb();
+  return created;
+}
+
+export async function updateVipVaultItemAsync(
+  id: string,
+  updates: Parameters<typeof updateVipVaultItem>[1]
+): Promise<VipVaultItem | null> {
+  await syncVipVaultFromDb(true);
+  const updated = updateVipVaultItem(id, updates);
+  if (updated) {
+    await persistVipVaultToDb();
+  }
+  return updated;
+}
+
+export async function deleteVipVaultItemAsync(id: string): Promise<boolean> {
+  await syncVipVaultFromDb(true);
+  const deleted = deleteVipVaultItem(id);
+  if (deleted) {
+    deletedVaultItemIds.add(id);
+    await persistVipVaultToDb();
+  }
+  return deleted;
+}
+
+export async function toggleVipItemWorkingAsync(
+  id: string,
+  isWorking?: boolean
+): Promise<VipVaultItem | null> {
+  await syncVipVaultFromDb(true);
+  const updated = toggleVipItemWorking(id, isWorking);
+  if (updated) {
+    await persistVipVaultToDb();
+  }
+  return updated;
+}
+
+export async function toggleVipItemStatusAsync(
+  id: string,
+  status: VipVaultItem["status"]
+): Promise<VipVaultItem | null> {
+  await syncVipVaultFromDb(true);
+  const updated = toggleVipItemStatus(id, status);
+  if (updated) {
+    await persistVipVaultToDb();
+  }
+  return updated;
 }
 
 export function getVipVaultItem(id: string): VipVaultItem | undefined {

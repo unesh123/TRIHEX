@@ -1,6 +1,6 @@
 import { AdminHeader } from "@/components/admin/admin-header";
 import { VipHubTabs } from "@/components/admin/vip-hub-tabs";
-import { getAllVipVaultItems } from "@/lib/vip/vip-store";
+import { getAllVipVaultItemsAsync } from "@/lib/vip/vip-store";
 import { getAllVipMembers } from "@/lib/vip/vip-member-store";
 import { getAllVipOrders } from "@/lib/vip/vip-order-store";
 
@@ -20,7 +20,7 @@ export default async function AdminVipPage({
   const params = await searchParams;
   const vipMembers = await getAllVipMembers();
   const [vaultItems, vipOrders] = await Promise.all([
-    getAllVipVaultItems(),
+    getAllVipVaultItemsAsync(),
     getAllVipOrders(true, vipMembers),
   ]);
 

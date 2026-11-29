@@ -26,6 +26,8 @@ import {
 import { getCurrentStorefrontUser } from "@/lib/auth/user-session";
 import { getVipMemberRecordByEmail } from "@/lib/vip/vip-member-store";
 import { VipRequestAccessForm } from "@/components/vip/vip-request-access-form";
+import { ActiveVipWorkspace } from "@/components/vip/active-vip-workspace";
+import { getAllVipVaultItemsAsync } from "@/lib/vip/vip-store";
 import { FluxDirectoryVault } from "@/components/vip/flux-directory-vault";
 import { VipPricingCheckout } from "@/components/vip/vip-pricing-checkout";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
@@ -62,14 +64,63 @@ export default async function VipVaultPage({ searchParams }: VipPageProps) {
   const user = await getCurrentStorefrontUser();
   const isOwner = user?.email ? isOwnerEmail(user.email) : false;
   const vipRecord = user?.email ? await getVipMemberRecordByEmail(user.email) : null;
+  const isExpired = Boolean(
+    vipRecord &&
+      !vipRecord.isLifetime &&
+      vipRecord.expiresAt &&
+      new Date(vipRecord.expiresAt).getTime() <= Date.now()
+  );
+  const isLockedOrSuspended = Boolean(
+    !isOwner &&
+      vipRecord &&
+      (vipRecord.isLocked || vipRecord.status === "SUSPENDED")
+  );
   const isVipActive =
     isOwner ||
-    (vipRecord?.status === "ACTIVE" &&
-      (!vipRecord.expiresAt || new Date(vipRecord.expiresAt).getTime() > Date.now()));
+    Boolean(
+      vipRecord &&
+        vipRecord.status === "ACTIVE" &&
+        !vipRecord.isLocked &&
+        !isExpired
+    );
 
-  // CASE 1: USER HAS VERIFIED ACTIVE VIP CLEARANCE -> OPEN THE COMPLETE FLUX DIRECTORY VAULT!
+  // CASE 1: USER HAS VERIFIED ACTIVE VIP CLEARANCE -> OPEN UNIFIED WORKSPACE (FLUX 564+ DIRECTORY & LAUNCHED BY TRIX BLUEPRINTS)
   if (user && isVipActive) {
-    return <FluxDirectoryVault />;
+    const allVaultItems = await getAllVipVaultItemsAsync();
+    const activeVaultItems = allVaultItems.filter((item) => item.isWorking !== false);
+    const requestedView =
+      typeof resolvedParams.view === "string" && resolvedParams.view === "blueprints"
+        ? "blueprints"
+        : "directory";
+    return (
+      <ActiveVipWorkspace
+        member={
+          vipRecord
+            ? {
+                name: vipRecord.name || user.fullName,
+                email: vipRecord.email || user.email,
+                tier: vipRecord.tier,
+                vipTag: vipRecord.vipTag,
+                isLifetime: vipRecord.isLifetime,
+                expiresAt: vipRecord.expiresAt,
+                bonusDays: vipRecord.bonusDays,
+                bonusPerks: vipRecord.bonusPerks,
+                verificationToken: vipRecord.verificationToken,
+              }
+            : {
+                name: user.fullName,
+                email: user.email,
+                tier: isOwner ? "LIFETIME" : "ACTIVE",
+                vipTag: "VIP",
+                isLifetime: isOwner,
+                expiresAt: null,
+              }
+        }
+        vaultItems={activeVaultItems}
+        isOwner={isOwner}
+        initialView={requestedView}
+      />
+    );
   }
 
   const waVipUrl = buildWhatsAppUrl(
@@ -117,8 +168,64 @@ export default async function VipVaultPage({ searchParams }: VipPageProps) {
         {/* VIP STATUS & ACTIVATION GATEWAY */}
         <div className="mt-12">
           {user ? (
-            /* CASE 2: SIGNED IN WITH GOOGLE -> SHOW BOLD "REQUEST ACCESS FOR VIP" */
-            <VipRequestAccessForm user={user} existingMember={vipRecord} qrSrc={qrSrc} />
+            /* CASE 2: SIGNED IN WITH GOOGLE -> HANDLE LOCKED/EXPIRED FEEDBACK OR SHOW "REQUEST ACCESS FOR VIP" */
+            isLockedOrSuspended ? (
+              <div className="rounded-3xl border border-rose-500/35 bg-[#0c070a]/95 p-6 shadow-xl backdrop-blur-md sm:p-8">
+                <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-rose-300">
+                  VIP Clearance Suspended
+                </div>
+                <h2 className="mt-4 text-2xl font-extrabold text-white">
+                  Your VIP vault access is currently locked
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                  {vipRecord?.lockReason ||
+                    "An administrator temporarily suspended or froze this VIP clearance."}
+                </p>
+                {vipRecord?.cipherLockHash && (
+                  <p className="mt-3 rounded-xl border border-rose-500/20 bg-black/50 px-3 py-2 font-mono text-xs text-rose-200">
+                    Lock Reference: {vipRecord.cipherLockHash}
+                  </p>
+                )}
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <a
+                    href={buildWhatsAppUrl(
+                      `Hi TRIHEX Support, my VIP account (${user.email}) is suspended (${vipRecord?.cipherLockHash || "VIP-LOCK"}). Please help review my clearance.`
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-black transition hover:bg-emerald-400"
+                  >
+                    Resolve on WhatsApp
+                  </a>
+                  <Link
+                    href="/track-order"
+                    className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
+                  >
+                    Check Order Status
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {isExpired && vipRecord?.expiresAt && (
+                  <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-4 text-sm text-amber-100">
+                    <p className="font-bold text-amber-300">
+                      Previous VIP Pass Expired (
+                      {new Date(vipRecord.expiresAt).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                      )
+                    </p>
+                    <p className="mt-1 text-xs text-amber-100/80">
+                      Renew below with any pass duration to immediately restore access to Launched by Trix Blueprints and all 564+ Flux directory tools.
+                    </p>
+                  </div>
+                )}
+                <VipRequestAccessForm user={user} existingMember={vipRecord} qrSrc={qrSrc} />
+              </div>
+            )
           ) : (
             /* CASE 3: GUEST -> PROMPT GOOGLE SIGN-IN TO LINK USER ID & QR CHECKOUT */
             <div className="mx-auto max-w-xl space-y-6">

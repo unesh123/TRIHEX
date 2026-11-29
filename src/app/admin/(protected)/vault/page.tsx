@@ -28,10 +28,12 @@ export default function AdminVaultPage() {
   const prompts = getAllPrompts();
   const research = getAllResearchItems();
 
-  const dealsCount = vaultEntries.filter((e) => e.category === "DEAL").length;
-  const promptsCount = vaultEntries.filter((e) => e.category === "PROMPT").length;
-  const researchCount = vaultEntries.filter((e) => e.category === "RESEARCH").length;
-  const perksCount = vaultEntries.filter((e) => e.category === "FREE_TOOL").length;
+  const dealsCount = vaultEntries.filter((e) => e.entityType === "DEAL").length;
+  const promptsCount = vaultEntries.filter((e) => e.entityType === "PROMPT_PACK").length;
+  const researchCount = vaultEntries.filter((e) => e.entityType === "RESEARCH").length;
+  const perksCount = vaultEntries.filter(
+    (e) => e.entityType === "FREE_RESOURCE" || e.entityType === "TOOL"
+  ).length;
 
   return (
     <div className="space-y-6">

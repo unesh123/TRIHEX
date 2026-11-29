@@ -1,25 +1,45 @@
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { checkAdminSession } from "@/lib/auth/admin-gate";
 import {
-  getAllVipVaultItems,
-  addVipVaultItem,
-  updateVipVaultItem,
-  deleteVipVaultItem,
-  toggleVipItemWorking,
-  toggleVipItemStatus,
+  getAllVipVaultItemsAsync,
+  addVipVaultItemAsync,
+  updateVipVaultItemAsync,
+  deleteVipVaultItemAsync,
+  toggleVipItemWorkingAsync,
+  toggleVipItemStatusAsync,
 } from "@/lib/vip/vip-store";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
-  const items = getAllVipVaultItems();
+  const gate = await checkAdminSession(await headers());
+  if (!gate.ok) {
+    return NextResponse.json(
+      { success: false, error: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
+  const items = await getAllVipVaultItemsAsync();
   return NextResponse.json({ success: true, count: items.length, items });
 }
 
 export async function POST(request: Request) {
+  const gate = await checkAdminSession(await headers());
+  if (!gate.ok) {
+    return NextResponse.json(
+      { success: false, error: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
   try {
     const body = await request.json();
     const { action, id, item, isWorking, status } = body;
 
     if (action === "create" && item) {
-      const created = addVipVaultItem({
+      const created = await addVipVaultItemAsync({
         id: item.id || `vip-${Date.now()}`,
         title: item.title,
         category: item.category || "VIP ACCESS & CHATS",
@@ -33,7 +53,7 @@ export async function POST(request: Request) {
     }
 
     if (action === "toggle-working" && id) {
-      const updated = toggleVipItemWorking(id, isWorking);
+      const updated = await toggleVipItemWorkingAsync(id, isWorking);
       if (!updated) {
         return NextResponse.json({ success: false, error: "Item not found" }, { status: 404 });
       }
@@ -41,7 +61,7 @@ export async function POST(request: Request) {
     }
 
     if (action === "update-status" && id && status) {
-      const updated = toggleVipItemStatus(id, status);
+      const updated = await toggleVipItemStatusAsync(id, status);
       if (!updated) {
         return NextResponse.json({ success: false, error: "Item not found" }, { status: 404 });
       }
@@ -49,7 +69,7 @@ export async function POST(request: Request) {
     }
 
     if (action === "update" && id && item) {
-      const updated = updateVipVaultItem(id, item);
+      const updated = await updateVipVaultItemAsync(id, item);
       if (!updated) {
         return NextResponse.json({ success: false, error: "Item not found" }, { status: 404 });
       }
@@ -57,7 +77,7 @@ export async function POST(request: Request) {
     }
 
     if (action === "delete" && id) {
-      const deleted = deleteVipVaultItem(id);
+      const deleted = await deleteVipVaultItemAsync(id);
       return NextResponse.json({ success: deleted });
     }
 

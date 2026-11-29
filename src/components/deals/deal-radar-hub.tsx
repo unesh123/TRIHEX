@@ -176,7 +176,8 @@ export function DealRadarHub({ initialDeals }: DealRadarHubProps) {
             return (
               <div
                 key={deal.id}
-                className="group relative flex flex-col rounded-2xl border border-white/10 bg-slate-900/70 p-5 hover:border-blue-500/40 hover:bg-slate-900/90 transition-all duration-200 shadow-lg shadow-black/20"
+                id={deal.slug}
+                className="group relative flex scroll-mt-24 flex-col rounded-2xl border border-white/10 bg-slate-900/70 p-5 hover:border-blue-500/40 hover:bg-slate-900/90 transition-all duration-200 shadow-lg shadow-black/20"
               >
                 {/* Header Row */}
                 <div className="flex items-start justify-between gap-3 mb-3">
