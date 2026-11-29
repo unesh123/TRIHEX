@@ -14,12 +14,28 @@ interface AccountSupportClientProps {
 }
 
 const TOPICS = [
-  "Instant Activation / Credential Delivery",
+  "Instant Activation / Plan Delivery",
   "Manual Payment Verification",
   "VIP Vault Access & Pass Support",
   "Subscription Replacement / Warranty",
   "Custom Team or Agency Quote",
 ] as const;
+
+function buildSafeTicketWhatsAppHref(ticket: string): {
+  href: string;
+  sanitized: boolean;
+} {
+  try {
+    return { href: buildWhatsAppUrl(ticket), sanitized: false };
+  } catch {
+    return {
+      href: buildWhatsAppUrl(
+        "Hello TRIHEX Support, I need assistance with my order or subscription."
+      ),
+      sanitized: true,
+    };
+  }
+}
 
 export function AccountSupportClient({
   user,
@@ -47,6 +63,8 @@ export function AccountSupportClient({
   ]
     .filter(Boolean)
     .join("\n");
+
+  const { href: whatsappHref, sanitized } = buildSafeTicketWhatsAppHref(fullTicket);
 
   function handleCopy() {
     navigator.clipboard.writeText(fullTicket);
@@ -159,7 +177,7 @@ export function AccountSupportClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Button href={buildWhatsAppUrl(fullTicket)} external>
+          <Button href={whatsappHref} external>
             <MessageCircle className="mr-2 h-4 w-4" />
             Open in WhatsApp Concierge
           </Button>
@@ -180,6 +198,11 @@ export function AccountSupportClient({
             Track Order Status
           </Button>
         </div>
+        {sanitized && (
+          <p className="text-xs text-amber-600 dark:text-amber-400">
+            For security, avoid typing passwords or raw credentials into your message; WhatsApp link falls back to a clean summary.
+          </p>
+        )}
       </div>
     </div>
   );

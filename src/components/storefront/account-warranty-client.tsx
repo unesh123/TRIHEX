@@ -13,11 +13,27 @@ interface AccountWarrantyClientProps {
 }
 
 const ISSUE_TYPES = [
-  "Account Password / Session Reset Needed",
+  "Access Recovery / Session Reset Needed",
   "Plan Downgraded / Slot Disconnected",
   "Redemption Link Expired or Invalid",
   "Billing Verification / Activation Delay",
 ] as const;
+
+function buildSafeClaimWhatsAppHref(message: string): {
+  href: string;
+  sanitized: boolean;
+} {
+  try {
+    return { href: buildWhatsAppUrl(message), sanitized: false };
+  } catch {
+    return {
+      href: buildWhatsAppUrl(
+        "Hello TRIHEX Support, I need assistance with a warranty replacement claim."
+      ),
+      sanitized: true,
+    };
+  }
+}
 
 export function AccountWarrantyClient({
   user,
@@ -45,6 +61,8 @@ export function AccountWarrantyClient({
   ]
     .filter(Boolean)
     .join("\n");
+
+  const { href: whatsappHref, sanitized } = buildSafeClaimWhatsAppHref(claimMessage);
 
   function handleCopy() {
     navigator.clipboard.writeText(claimMessage);
@@ -171,7 +189,7 @@ export function AccountWarrantyClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Button href={buildWhatsAppUrl(claimMessage)} external>
+          <Button href={whatsappHref} external>
             Submit Claim via WhatsApp
           </Button>
           <Button type="button" variant="outline" onClick={handleCopy}>
@@ -191,6 +209,11 @@ export function AccountWarrantyClient({
             Read Full Warranty Policy
           </Button>
         </div>
+        {sanitized && (
+          <p className="text-xs text-amber-600 dark:text-amber-400">
+            For security, avoid typing passwords or raw credentials into the notes field; WhatsApp link uses a safe summary until edited.
+          </p>
+        )}
       </div>
     </div>
   );
